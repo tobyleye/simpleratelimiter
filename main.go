@@ -26,8 +26,6 @@ func (l *Limiter) Allow() bool {
 	defer l.mu.Unlock()
 
 	secondsSinceLast := time.Since(l.last).Seconds()
-	log.Println("seconds since last:", secondsSinceLast)
-	log.Println("tokens:", l.tokens)
 
 	if secondsSinceLast > l.rate {
 		l.tokens = l.burst
@@ -69,7 +67,8 @@ func (rl RateLimiter) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	limiter, found := limiters[host]
 
 	if !found {
-		limiters[host] = NewLimiter(5, 10)
+		limiter = NewLimiter(5, 10)
+		limiters[host] = limiter
 	}
 
 	limitersMu.Unlock()
