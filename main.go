@@ -3,6 +3,7 @@ package simpleratelimiter
 import (
 	"fmt"
 	"log"
+	"math"
 	"net"
 	"net/http"
 	"sync"
@@ -25,14 +26,15 @@ func (l *Limiter) Allow() bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 
-	secondsSinceLast := time.Since(l.last).Seconds()
+	now := time.Now()
+	elapsedSeconds := now.Sub(l.last).Seconds()
+	newTokens := l.tokens + (elapsedSeconds * l.rate)
+	newTokens = math.Min(newTokens, l.burst)
+	l.tokens = newTokens
 
-	if secondsSinceLast > l.rate {
-		l.tokens = l.burst
-		l.last = time.Now()
-	}
+	l.last = now
 
-	if l.tokens > 0 {
+	if l.tokens >= 1 {
 		l.tokens = l.tokens - 1
 		return true
 	}
@@ -40,12 +42,12 @@ func (l *Limiter) Allow() bool {
 	return false
 }
 
-func NewLimiter(rate, bursts float64) *Limiter {
+func NewLimiter(rate, burst float64) *Limiter {
 	return &Limiter{
 		mu:     sync.Mutex{},
 		last:   time.Now(),
-		tokens: bursts,
-		burst:  bursts,
+		tokens: burst,
+		burst:  burst,
 		rate:   rate,
 	}
 }
