@@ -81,7 +81,8 @@ func (rl RateLimiter) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if limiter.Allow() {
 		rl.proxy.ServeHTTP(w, r)
 	} else {
-		w.WriteHeader(429)
+		w.Header().Add("Retry-After", "1")
+		w.WriteHeader(http.StatusTooManyRequests)
 		fmt.Fprintf(w, "sorry, rate limit exceeded.")
 	}
 }
