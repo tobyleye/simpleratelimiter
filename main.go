@@ -6,12 +6,15 @@ import (
 	"math"
 	"net"
 	"net/http"
+	"net/http/httputil"
+	"net/url"
 	"sync"
 	"time"
 )
 
 type RateLimiter struct {
 	redirectServerUrl string
+	proxy             *httputil.ReverseProxy
 }
 
 type Limiter struct {
@@ -76,7 +79,7 @@ func (rl RateLimiter) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	limitersMu.Unlock()
 
 	if limiter.Allow() {
-		http.Redirect(w, r, rl.redirectServerUrl, 301)
+		rl.proxy.ServeHTTP(w, r)
 	} else {
 		w.WriteHeader(429)
 		fmt.Fprintf(w, "sorry, rate limit exceeded.")
@@ -84,14 +87,23 @@ func (rl RateLimiter) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 }
 
 func Start(redirectServerUrl string, port string) {
+
+	u, err := url.Parse(redirectServerUrl)
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	proxy := httputil.NewSingleHostReverseProxy(u)
+
 	rl := RateLimiter{
 		redirectServerUrl: redirectServerUrl,
+		proxy:             proxy,
 	}
 	if port == "" {
 		port = "8989"
 	}
 
-	err := http.ListenAndServe(
+	err = http.ListenAndServe(
 		fmt.Sprintf(":%s", port),
 		rl)
 
